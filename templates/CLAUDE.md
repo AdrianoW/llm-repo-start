@@ -28,6 +28,25 @@ skip it — past-session context lives there, not in your memory.
 - Use `/review` and `/simplify` on changed files before declaring work done.
 - Use `/update-docs` when you change a public API, CLI, or user-facing behavior.
 
+### Branching — never commit feature work to the default branch
+Substantive work (a new feature, a planned step, a non-trivial refactor) goes
+on a feature branch, ideally inside a git worktree. Concretely:
+
+- Before the **first** commit of a session that does substantive work, create
+  a branch (`git switch -c feat/<slug>`) or a worktree
+  (`superpowers:using-git-worktrees`). Do this even in auto mode.
+- If a spec or status doc says "start step N on a new branch off X" — that is
+  a hard instruction, not a suggestion. Follow it.
+- The default branch (`main`/`master`) only receives merges of reviewed
+  branches, scaffolding/config commits explicitly scoped that way, or
+  trivial fixes the user has explicitly asked you to commit there.
+- Auto mode does not relax this. Speed is on the implementation, not on
+  branching discipline.
+
+If you realize mid-session that you've already committed feature work to the
+default branch, surface it and offer to move the commits onto a feature
+branch before continuing.
+
 ### At the end of every session
 Run `/close-session`. It writes the handoff to `.claude/session-state.md`
 and (if WIP exists) commits to a `wip/<branch>` branch. Don't end a session

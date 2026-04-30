@@ -26,7 +26,19 @@ Ask the user **in one sentence**: "What's the intent for this session?" Pre-fill
 
 Record the chosen intent — you'll reference it during `/close-session` to flag drift.
 
-## 5. Remind once
+## 5. Set up isolation if intent is substantive
+If the chosen intent is substantive work (a new feature, a planned step from
+`docs/status.md`, a non-trivial refactor), you MUST set up a git branch or
+worktree before any code changes. Prefer the `superpowers:using-git-worktrees`
+skill — it handles directory selection, ignore verification, and clean-baseline
+checks. Do **not** improvise with `git switch -c` or `git worktree add` by hand
+unless that skill is unavailable in this environment.
+
+Skip this step only if the intent is clearly trivial (a one-line fix the user
+explicitly asked to commit on the default branch, a docs typo, a config tweak)
+or if the user has already created/selected a branch or worktree themselves.
+
+## 6. Remind once
 Print a single line: "Available: /close-session /prepare-deploy /review /simplify /update-docs /update-version /update-changelog /learn"
 
 ## What NOT to do
