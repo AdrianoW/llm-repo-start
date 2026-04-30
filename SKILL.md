@@ -21,6 +21,7 @@ This skill has two modes:
 3. **Do not auto-install global tools.** Serena, MCP servers, etc. are recommended with instructions — never installed by this skill.
 4. **Ask once, in order.** Use `AskUserQuestion` (multi-question form when allowed) — don't pepper the user with one-at-a-time prompts after the design is settled.
 5. **Templates are in `templates/` next to this file.** Copy them into the target repo and substitute placeholders. Do not rewrite them inline.
+6. **Steps 3 (knowledge categories) and 4 (seed prompts) are required.** Even if Step 1 inferred everything and Step 2 had nothing left to ask, you must still run Steps 3 and 4. The repo brain is the whole point of this skill — skipping straight from inventory to scaffold-write defeats it.
 
 ## The flow
 
@@ -71,17 +72,23 @@ Use `AskUserQuestion` with these questions, in one call when possible. **Skip qu
 
 Ask additional questions only if needed to disambiguate (e.g., for Jira: project key, board URL).
 
-### Step 3 — Propose knowledge categories
+### Step 3 — Propose knowledge categories (REQUIRED — do not skip)
 
-Based on the repo description, propose 2–4 knowledge category folders (e.g. ETL repo → `datasets/`, `vendors/`, `pipelines/`). Use `AskUserQuestion` to confirm/edit/replace. Final list becomes folders under `knowledge/` with stub `README.md` explaining what goes in each.
+This step is the heart of the skill. Even if every Step 2 question was skipped (because everything was inferred), **you must still run Step 3**. Skipping it because "everything looked auto-detected" is a bug.
 
-**Do not pre-create folders if the user can't decide** — empty `knowledge/INDEX.md` is fine.
+Based on the repo description (and the top-level directory scan from Step 1), propose 2–4 knowledge category folders (e.g. ETL repo → `datasets/`, `vendors/`, `pipelines/`; React app → `components/`, `state/`, `api/`). Use `AskUserQuestion` to confirm/edit/replace. Final list becomes folders under `knowledge/` with a stub `README.md` explaining what goes in each.
 
-### Step 4 — Optional seed prompts (each skippable)
+If the user genuinely cannot decide, accept that and leave `knowledge/INDEX.md` empty — but the question must be asked first. "Empty by user choice" is a different outcome from "never asked."
+
+### Step 4 — Seed prompts (REQUIRED — each individual seed is skippable, but the prompts must be presented)
+
+This step is also mandatory regardless of what Step 1 inferred. The user can decline each individual seed, but you must offer all three:
 
 - "Any specific facts you'd want a future Claude to know on day one?" — for each, create a stub `knowledge/<category>/<name>.md` and add a line to `INDEX.md`. Stubs include section headers and prompts (`## What it is`, `## Schema / interface`, `## Gotchas`) — no invented content.
 - "Any procedures you'd want captured?" — same pattern under `playbooks/`.
 - "Want any specialized subagents seeded?" — show 2-3 options informed by repo description (e.g., MLE repo → `data-explorer`, `experiment-tracker`). Write chosen agent files referencing the knowledge/playbook indexes.
+
+Present the three prompts as one `AskUserQuestion` call when possible (per Hard rule #4). User answering "no/skip" to any one is fine; not asking at all is not.
 
 ### Step 5 — Write the scaffold
 
