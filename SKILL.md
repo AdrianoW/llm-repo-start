@@ -37,13 +37,13 @@ In **augment mode**, do a discovery pass and use it to pre-fill every answer you
 
 - **`README.md`** (top-level, first ~100 lines): seed `{{PROJECT_DESCRIPTION}}`. Pre-fill it and ask the user to confirm or edit, rather than asking the question cold.
 - **`package.json`**: `name` → `{{PROJECT_NAME}}` (overrides directory basename if set); `description` → fallback for `{{PROJECT_DESCRIPTION}}` if no README; `dependencies` and `scripts` give strong language/framework signals (React, Next, Express, etc. — note these for proposing knowledge categories in Step 3).
-- **`pyproject.toml` / `setup.py` / `setup.cfg`**: project name, description, declared dependencies. Presence of `src/<pkg>/` → `src/` layout; package directly at root → flat layout. Don't ask Layout.
-- **`Cargo.toml`, `go.mod`, `Gemfile`, `composer.json`, etc.**: detect language; if not Python/TS/Mixed/None, treat as "Other" and skip Python-specific questions.
+- **`pyproject.toml` / `setup.py` / `setup.cfg`**: project name, description, declared dependencies. Presence of `src/<pkg>/` → `src/` layout; package directly at root → flat layout (use as the default for Layout, but still ask).
+- **`Cargo.toml`, `go.mod`, `Gemfile`, `composer.json`, etc.**: detect language as the default for the Language question; if not Python/TS/Mixed/None, treat as "Other".
 - **`tsconfig.json`, `.eslintrc*`, `vite.config.*`, `next.config.*`**: TS framework signals.
 - **`.gitignore`**: if it already exists, don't propose writing a new one — even in scaffold mode, prefer leaving the user's existing ignore alone.
-- **`LICENSE` / `LICENSE.md`**: read first line to detect MIT/Apache/etc. and skip the License question.
-- **`git remote -v`**: skip the "create on GitHub now" question if a remote already exists.
-- **Existing `.claude/` tree**: enumerate every file. Each existing file becomes skip-by-default in Step 5. Existing `tracker.md` → skip the tracker question. Existing `context-manager.md` → skip that question.
+- **`LICENSE` / `LICENSE.md`**: read first line to detect MIT/Apache/etc. The License question is the *only* one that's truly skipped when a `LICENSE` already exists — there's nothing to decide, the file is there. For everything else, infer a default but still ask.
+- **`git remote -v`**: if a remote exists, skip the "create on GitHub now" question (nothing to do).
+- **Existing `.claude/` tree**: enumerate every file. Each existing file becomes skip-by-default in Step 5. Existing `tracker.md` and `context-manager.md` become the *defaults* for those questions but the questions are still asked so the user can choose to replace.
 - **`docs/`, `CHANGELOG.md`, `CONTRIBUTING.md`**: note presence so Step 5 doesn't propose conflicting structure.
 - **Top-level directory layout**: scan one level deep. The directory names suggest knowledge categories for Step 3 (e.g. a repo with `pipelines/`, `models/`, `dbt/` likely wants knowledge categories matching those concerns).
 
@@ -55,19 +55,25 @@ Inferred description: "<from README>"
 Will ask: knowledge categories, issue tracker, context manager.
 ```
 
-The inventory drives Step 5: anything already present is *skip-by-default*. The inferred values become the *defaults* for the questions in Step 2 — pre-filled, not re-asked.
+The inventory drives Step 5: anything already present is *skip-by-default*. The inferred values become the *defaults* for the questions in Step 2 — pre-filled, but still asked, so the user can confirm or override.
 
 ### Step 2 — Ask setup questions
 
-Use `AskUserQuestion` with these questions, in one call when possible. **Skip questions whose answer was inferred in Step 1** (e.g. don't ask Language if `pyproject.toml` already exists; don't ask License if `LICENSE` already exists). Confirm inferred values inline in the next assistant message rather than re-asking.
+Use `AskUserQuestion` with these questions, in one call when possible. **Always ask all applicable questions** — even when an answer was inferred in Step 1. The inferred answer becomes the *default option* (the first/recommended choice), not a reason to skip the question. The only valid reasons to omit a question entirely:
+
+- **License**: omit only if a `LICENSE` file already exists (nothing to decide).
+- **Git remote**: omit only if `git remote -v` already shows a remote.
+- **Layout**: omit only if Language is not Python.
+
+Everything else — Language, Description, Context manager, Tracker — is asked even when a default has been inferred. Silently skipping a question because you guessed an answer is a bug; the user must always have a chance to override.
 
 1. **Repo description** (free text, "Other"): "In one sentence, what is this repo for and what does it touch?" — used to seed CLAUDE.md and propose knowledge categories. In augment mode, pre-fill from the existing README and ask the user to confirm/edit.
-2. **Language**: Python / TypeScript / Mixed / None. Skip if inferred.
-3. **Layout** (Python only): `src/` layout / flat layout. Skip if inferred from existing tree.
-4. **License**: MIT / Apache-2.0 / Proprietary (no LICENSE) / Other. Skip if `LICENSE` already exists.
-5. **Git remote**: Create on GitHub now (`gh repo create`) / Skip for now. Skip if `git remote -v` already shows a remote.
-6. **Context manager**: Serena / context-engine / Other / None — recommend Serena. Skip if `.claude/context-manager.md` already exists.
-7. **Issue tracker**: GitHub Projects / Jira / Linear / None. Skip if `.claude/tracker.md` already exists.
+2. **Language**: Python / TypeScript / Mixed / None. Inferred value is the default.
+3. **Layout** (Python only): `src/` layout / flat layout. Inferred value is the default.
+4. **License**: MIT / Apache-2.0 / Proprietary (no LICENSE) / Other. Omit if `LICENSE` already exists.
+5. **Git remote**: Create on GitHub now (`gh repo create`) / Skip for now. Omit if a remote already exists.
+6. **Context manager**: Serena / context-engine / Other / None — recommend Serena. If `.claude/context-manager.md` already exists, the existing choice is the default; still ask.
+7. **Issue tracker**: GitHub Projects / Jira / Linear / None. If `.claude/tracker.md` already exists, the existing choice is the default; still ask.
 
 Ask additional questions only if needed to disambiguate (e.g., for Jira: project key, board URL).
 
