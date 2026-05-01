@@ -62,13 +62,27 @@ The inventory drives Step 5: anything already present is *skip-by-default*. The 
 
 Use `AskUserQuestion` with these questions, in one call when possible. **Skip questions whose answer was inferred in Step 1** (e.g. don't ask Language if `pyproject.toml` already exists; don't ask License if `LICENSE` already exists). Confirm inferred values inline in the next assistant message rather than re-asking.
 
-1. **Repo description** (free text, "Other"): "In one sentence, what is this repo for and what does it touch?" — used to seed CLAUDE.md and propose knowledge categories. In augment mode, pre-fill from the existing README and ask the user to confirm/edit.
-2. **Language**: Python / TypeScript / Mixed / None. Skip if inferred.
-3. **Layout** (Python only): `src/` layout / flat layout. Skip if inferred from existing tree.
+**How to phrase each question (REQUIRED).** The user is often setting up their first repo of this kind and doesn't know what each option implies. Every question below must:
+1. State the **recommended default** in the question prompt (e.g. "Recommended: `src/` layout").
+2. In each option's `description` field, give a one-line **tradeoff** — what you gain and what you give up if you pick it. Not just a definition.
+3. Mark the recommended option with a leading "✅ Recommended — " in its description so it stands out.
+
+Do NOT just list options without context. The point is to open the box AND explain what's inside it.
+
+Questions:
+
+1. **Repo description** (free text, "Other"): "In one sentence, what is this repo for and what does it touch?" — used to seed CLAUDE.md and propose knowledge categories. In augment mode, pre-fill from the existing README and ask the user to confirm/edit. (No tradeoff framing needed — it's free text.)
+2. **Language**: Python / TypeScript / Mixed / None. Skip if inferred. (Factual — no recommendation, but note in descriptions which `.gitignore` template each pulls in.)
+3. **Layout** (Python only): `src/` layout / flat layout. Skip if inferred.
+   - Recommend `src/`. Tradeoffs to surface: `src/` prevents accidental imports of the in-tree package before install (catches packaging bugs early, plays nicer with editable installs and tests); flat is simpler and fine for scripts/notebooks repos but bites you the moment you publish.
 4. **License**: MIT / Apache-2.0 / Proprietary (no LICENSE) / Other. Skip if `LICENSE` already exists.
+   - Recommend MIT for most open-source. Tradeoffs: MIT is shortest and most permissive (max adoption, no patent grant); Apache-2.0 adds an explicit patent grant and contributor terms (better for corporate/contributor-heavy projects, slightly more friction); Proprietary = no LICENSE file means **all rights reserved by default** and nobody can legally use or contribute — only pick this if that's what you want.
 5. **Git remote**: Create on GitHub now (`gh repo create`) / Skip for now. Skip if `git remote -v` already shows a remote.
-6. **Context manager**: Serena / context-engine / Other / None — recommend Serena. Skip if `.claude/context-manager.md` already exists.
-7. **Issue tracker**: GitHub Projects / Jira / Linear / None. Skip if `.claude/tracker.md` already exists.
+   - Tradeoffs: creating now means the first commit is pushed immediately and history starts public/private as chosen; skipping lets you set things up locally first and wire up the remote later.
+6. **Context manager**: Serena / context-engine / Other / None.
+   - Recommend Serena. Tradeoffs: Serena indexes symbols and gives Claude fast precise lookups (best for medium-to-large codebases — saves a lot of token spend on grep/read); context-engine is lighter and works without an external server; None means Claude reads files cold every session (fine for tiny repos, expensive for big ones).
+7. **Issue tracker**: GitHub Projects / Jira / Linear / None.
+   - Tradeoffs: GitHub Projects keeps issues next to the code (zero extra setup, weakest cross-team rollups); Jira is heavyweight but standard at companies (rich workflows, slow UX); Linear is fast and developer-friendly (paid, smaller ecosystem); None means session work isn't tied to tickets — fine for solo/learning repos, painful once you have collaborators.
 
 Ask additional questions only if needed to disambiguate (e.g., for Jira: project key, board URL).
 
@@ -78,15 +92,17 @@ This step is the heart of the skill. Even if every Step 2 question was skipped (
 
 Based on the repo description (and the top-level directory scan from Step 1), propose 2–4 knowledge category folders (e.g. ETL repo → `datasets/`, `vendors/`, `pipelines/`; React app → `components/`, `state/`, `api/`). Use `AskUserQuestion` to confirm/edit/replace. Final list becomes folders under `knowledge/` with a stub `README.md` explaining what goes in each.
 
+**Frame the question with guidance, not just a list.** Tell the user: good knowledge categories are *nouns the repo revolves around* — things you'd otherwise re-explain to a new collaborator every time (datasets, external services, domain models). Bad categories are generic engineering buckets (`utils`, `helpers`, `misc`) — those rot fast and end up holding everything. Aim for 2–4: too few collapses everything into one folder; too many splinters knowledge so nothing accumulates. In each option's description, briefly say *what would live there* so the user can judge fit.
+
 If the user genuinely cannot decide, accept that and leave `knowledge/INDEX.md` empty — but the question must be asked first. "Empty by user choice" is a different outcome from "never asked."
 
 ### Step 4 — Seed prompts (REQUIRED — each individual seed is skippable, but the prompts must be presented)
 
 This step is also mandatory regardless of what Step 1 inferred. The user can decline each individual seed, but you must offer all three:
 
-- "Any specific facts you'd want a future Claude to know on day one?" — for each, create a stub `knowledge/<category>/<name>.md` and add a line to `INDEX.md`. Stubs include section headers and prompts (`## What it is`, `## Schema / interface`, `## Gotchas`) — no invented content.
-- "Any procedures you'd want captured?" — same pattern under `playbooks/`.
-- "Want any specialized subagents seeded?" — show 2-3 options informed by repo description (e.g., MLE repo → `data-explorer`, `experiment-tracker`). Write chosen agent files referencing the knowledge/playbook indexes.
+- "Any specific facts you'd want a future Claude to know on day one?" — for each, create a stub `knowledge/<category>/<name>.md` and add a line to `INDEX.md`. Stubs include section headers and prompts (`## What it is`, `## Schema / interface`, `## Gotchas`) — no invented content. *Frame it for the user:* good knowledge entries are facts that aren't in the code (vendor quirks, dataset semantics, why a column is named oddly); bad entries restate what the code already says — those go stale and mislead.
+- "Any procedures you'd want captured?" — same pattern under `playbooks/`. *Frame it:* good playbooks are multi-step procedures with gotchas (deploy, backfill, rotate-credentials); bad playbooks are single commands that belong in a Makefile or README.
+- "Want any specialized subagents seeded?" — show 2-3 options informed by repo description (e.g., MLE repo → `data-explorer`, `experiment-tracker`). Write chosen agent files referencing the knowledge/playbook indexes. *Frame it:* subagents pay off when a task recurs with the same shape and benefits from isolated context (keeps the main session clean); for one-off work, the main session is fine — don't seed agents speculatively.
 
 Present the three prompts as one `AskUserQuestion` call when possible (per Hard rule #4). User answering "no/skip" to any one is fine; not asking at all is not.
 
